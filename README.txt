@@ -1,4 +1,4 @@
-JUGNU Plaza Account - web app package (GitHub Pages)
+JUGNU Plaza Account - Version 1.0 (Build 14-12-2026)
 
 Put it online:
 1. On GitHub create a new repository, for example "plaza-account".
