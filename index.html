@@ -1,12 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0369a1">
-<link rel="icon" type="image/png" sizes="512x512" href="icons/jugnu-plaza-icon-512.png">
-<link rel="apple-touch-icon" href="icons/jugnu-plaza-icon-192.png">
-<link rel="manifest" href="manifest.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<title>JUGNU Plaza Account</title>
-<meta name="claude:search" content="Accounting app for a multistory residential building: flats, monthly maintenance bills, payments and receipts, expenses, cash and bank balances, dues list and reports. A drawing of the building shows which flats owe money. Also called apartment or society maintenance management.">
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0369a1"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Plaza Account"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>JUGNU Plaza Account</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style></head><body>
 <style>
 /* Layout: side rail on desktop, bottom tabs on phone; the building elevation is the dashboard's map of dues */
 :root{color-scheme:light;--bg:#8ecff3;--card:#e8f6fd;--field:#fff;--ink:#0a2a40;--mut:#244e69;--line:#a6d3ee;--acc:#0369a1;--on:#fff;--ok:#1d7a46;--okbg:#d4f0de;--warn:#7d5200;--warnbg:#fbeab8;--bad:#b3261e;--badbg:#fbdcd9;--soft:#cde8f8;--hl:#fff;--bs:#6aa8cc;--sh:rgba(6,70,110,.3);--b1:#f4fbff;--b2:#c3e3f6;--acc2:#0b88c9;--accd:#064e78;
@@ -73,7 +65,6 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
 #toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));margin:auto;max-width:420px;background:var(--ink);color:var(--bg);padding:11px 14px;border-radius:10px;z-index:20;text-align:center}
 pre{white-space:pre-wrap;background:var(--soft);padding:10px;border-radius:8px;font:13px/1.5 ui-monospace,monospace}
 </style>
-</head><body>
 <div class="app">
 <header id="head" role="button" tabindex="0" data-a="goSetup" title="Tap to change name, address and settings"><h1 id="title"></h1><p id="sub"></p></header>
 <nav id="nav" aria-label="Main"></nav>
@@ -107,7 +98,9 @@ const autoNo=fl=>{const pre=+fl?fLetter(fl):'G',used=flats().filter(x=>+x.floor=
 const flats=()=>Object.entries(docs.flats?.items||{}).filter(([,f])=>f).map(([id,f])=>({id,...f})).sort((a,b)=>a.floor-b.floor||a.no.localeCompare(b.no,'en',{numeric:true}));
 const recs=p=>Object.keys(docs).filter(k=>k.startsWith(p+'-')).flatMap(k=>Object.entries(docs[k].items||{}).filter(([,r])=>r).map(([id,r])=>({id,doc:k,...r}))).sort((a,b)=>a.date.localeCompare(b.date)||(a.no||'').localeCompare(b.no||''));
 const dueAfter=d=>{const m=d.slice(0,7);return d<=dueDate(m)?dueDate(m):dueDate(addM(m,1))};
-const shareOf=(id,amt,date,cat,note)=>{const fl=flats(),c=Math.round(amt*100),n=fl.length,base=Math.floor(c/n),extra=c-base*n,items={};
+const lastMonth=m=>{const P=addM(m,-1),fixed=sum(live(recs('b')).filter(c=>String(c.id).startsWith('M_')&&c.date.slice(0,7)===P)),exp=sum(spent(P).filter(x=>!x.share));return{P,fixed,exp,d:r2(fixed-exp)}};
+const occFlats=()=>flats().filter(f=>f.name&&f.name.trim());
+const shareOf=(id,amt,date,cat,note)=>{const fl=occFlats(),c=Math.round(amt*100),n=fl.length,base=Math.floor(c/n),extra=c-base*n,items={};
   fl.forEach((f,i)=>items['E_'+id+'_'+f.id]={f:f.id,date,due:dueAfter(date),desc:'Shared expense: '+cat+(note?' · '+note:''),amt:(base+(i<extra?1:0))/100,ex:id});
   return{doc:'b-'+date.slice(0,7),items,ids:Object.keys(items)}};
 const live=a=>a.filter(r=>!r.void);
@@ -453,23 +446,33 @@ const A={
   receipt,
   sharepic:async()=>{try{const b=await cur.blobP;await navigator.share({files:[new File([b],cur.file,{type:'image/png'})],title:cfg().name||'Residence accounts'})}catch(e){if(e&&e.name==='AbortError')return;toast('Sharing is blocked here ('+((e&&e.name)||'error')+'). Open the app as a normal web page in Chrome, or use Save image.')}},
   saveimg:()=>cur&&cur.c.toBlob(b=>b&&download(cur.file,b),'image/png'),
-  expense:()=>form('Add expense',[['cat','Category',CATS[0],CATS],['amt','Amount','','number'],['method','Paid by','Cash',METHODS],['date','Date',today(),'date'],['note','Paid to / detail','','text',1],['share','Charge to flats','yes',[['yes','Divide equally among all '+flats().length+' flats (shown separately in each flat bill)'],['no','No, plaza pays it']],1]],'Save expense',async v=>{
+  expense:()=>form('Add expense',[['cat','Category',CATS[0],CATS],['amt','Amount','','number'],['method','Paid by','Cash',METHODS],['date','Date',today(),'date'],['note','Paid to / detail','','text',1],['share','Charge to flats','yes',[['yes','Divide equally among the '+occFlats().length+' occupied flats (empty flats pay nothing)'],['no','No, plaza pays it']],1]],'Save expense',async v=>{
     if(!(num(v.amt)>0))return'Enter an amount above zero.';if(!v.date)return'Choose a date.';
     const id=uid(),rec={no:nextNo('x','V'),cat:v.cat,amt:num(v.amt),method:v.method,date:v.date,note:v.note};
     if(v.share==='yes'){
-      if(!flats().length)return'There are no flats to share with.';
+      if(!occFlats().length)return'No flat has a resident name yet, so there is nobody to share with. Add resident names first.';
       const sh=shareOf(id,num(v.amt),v.date,v.cat,v.note);rec.share={doc:sh.doc,ids:sh.ids};
       await save(sh.doc,{items:sh.items});
     }
-    await save('x-'+v.date.slice(0,7),{items:{[id]:rec}});dlg.close();toast(v.share==='yes'?'Expense saved and shared with all flats':'Expense saved')}),
+    await save('x-'+v.date.slice(0,7),{items:{[id]:rec}});dlg.close();toast(v.share==='yes'?'Expense saved and shared with '+occFlats().length+' occupied flats':'Expense saved')}),
   shareExp:async id=>{const x=recs('x').find(r=>r.id===id);if(!x||x.share||x.void||x.type==='transfer')return;
-    if(!flats().length)return toast('There are no flats to share with.');
-    const sh=shareOf(id,x.amt,x.date,x.cat,x.note);await save(sh.doc,{items:sh.items});await save(x.doc,{items:{[id]:{share:{doc:sh.doc,ids:sh.ids}}}});toast('Shared equally with all flats')},
+    if(!occFlats().length)return toast('No flat has a resident name yet, so there is nobody to share with. Add resident names first.');
+    const sh=shareOf(id,x.amt,x.date,x.cat,x.note);await save(sh.doc,{items:sh.items});await save(x.doc,{items:{[id]:{share:{doc:sh.doc,ids:sh.ids}}}});toast('Shared equally with '+occFlats().length+' occupied flats')},
   transfer:()=>form('Deposit cash to bank',[['amt','Amount','','number'],['date','Date',today(),'date']],'Save deposit',async v=>{
     if(!(num(v.amt)>0)||!v.date)return'Enter an amount and date.';if(num(v.amt)>cashbook().cash)return'That is more than the cash in hand.';
     await save('x-'+v.date.slice(0,7),{items:{[uid()]:{no:nextNo('x','T'),type:'transfer',amt:num(v.amt),date:v.date}}});dlg.close();toast('Deposit saved')}),
-  generate:async()=>{const m=ui.m,done=docs['b-'+m]?.items||{},items={};flats().filter(f=>f.charge>0&&!done['M_'+f.id]).forEach(f=>items['M_'+f.id]={f:f.id,date:m+'-01',due:dueDate(m),desc:'Maintenance '+mName(m),amt:f.charge});
-    await save('b-'+m,{items});toast(Object.keys(items).length+' bills created')},
+  generate:()=>{const m=ui.m,{P,fixed,exp,d}=lastMonth(m);
+    if(!fixed&&!exp)return A.generate2();
+    const oc=occFlats().length,cash=cashbook().cash,bank=cashbook().bank,per=oc?r2(-d/oc):0;
+    const head=`<h2>Last month: ${mName(P)}</h2><p>Fixed monthly bills <b>${money(fixed)}</b><br>Expenses paid by plaza <b>${money(exp)}</b></p>`;
+    const body=d>0?`<p class="note ok"><b>Saving ${money(d)}</b></p><p>This saving stays in Cash in hand (${money(cash)}), moves into ${mName(m)} and is used for ${mName(m)} expenses.</p>`
+      :d<0?`<p class="note"><b>Loss ${money(-d)}</b></p><p>The loss was paid from the expense account (Cash ${money(cash)}, Bank ${money(bank)}). It moves to ${mName(m)} expenses as <b>Previous loss</b> and is divided equally among the ${oc} occupied flats (about ${money(per)} each). Each occupied flat's bill shows it as one line with the detail.</p>`
+      :`<p class="note ok"><b>No saving and no loss</b></p><p>Fixed bills matched the expenses.</p>`;
+    dlg.innerHTML=head+body+`<p class="row between"><button data-a="close">Cancel</button><button class="pri" data-a="generate2">Create ${mName(m)} bills</button></p>`;dlg.showModal()},
+  generate2:async()=>{dlg.open&&dlg.close();const m=ui.m,done=docs['b-'+m]?.items||{},items={};flats().filter(f=>f.charge>0&&!done['M_'+f.id]).forEach(f=>items['M_'+f.id]={f:f.id,date:m+'-01',due:dueDate(m),desc:'Maintenance '+mName(m),amt:f.charge});
+    const {P,d}=lastMonth(m);let nl=0;
+    if(d<0&&occFlats().length){const sh=shareOf('loss'+P,-d,m+'-01','Previous loss',mName(P));for(const k of sh.ids)if(!done[k]){items[k]=sh.items[k];nl++}}
+    await save('b-'+m,{items});toast(Object.keys(items).length-nl+' bills created'+(nl?'. Previous loss shared with '+nl+' occupied flats':''))},
   late:async()=>{const m=ui.m,fee=+cfg().lateFee,items={};if(!(fee>0))return toast('Set a late fee in Plaza settings first.');if(today()<=dueDate(m))return toast('The due date for '+mName(m)+' has not passed yet.');
     flats().forEach(f=>{const x=ledger(f).lines.find(l=>l.id==='M_'+f.id&&l.doc==='b-'+m);if(x&&x.left>0&&!docs['b-'+m]?.items?.['L_'+f.id])items['L_'+f.id]={f:f.id,date:today().startsWith(m)?today():m+'-28',due:today(),desc:'Late fee '+mName(m),amt:fee}});
     const n=Object.keys(items).length;if(!n)return toast('No flat needs a late fee for '+mName(m)+'.');await save('b-'+m,{items});toast(n+' late fees added')},
@@ -576,4 +579,4 @@ function local(){let d=null;try{d=JSON.parse(localStorage.getItem('rma'))}catch(
 addEventListener('beforeunload',e=>{if(changes>0&&mode!=='demo'){e.preventDefault();e.returnValue='You have changes not yet in a backup.'}});
 </script>
 
-</body></html>
+<script>if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script></body></html>
