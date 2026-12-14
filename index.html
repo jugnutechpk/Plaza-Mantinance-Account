@@ -47,6 +47,8 @@ tr.hd td{font-weight:700;color:var(--acc);background:var(--soft)}tr.void td{text
 .pill{font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;white-space:nowrap}
 .fdue{border-radius:999px;font-weight:700}.fdue.bad{color:var(--bad)}.fdue.ok{color:#137a43}
 .bk{padding:8px 12px;border-radius:12px;font-weight:600}button.danger{background:linear-gradient(#e0483f,#b3261e);border-color:#7f1912;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 #7f1912,0 6px 10px var(--sh)}#ec{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #9bb;font:inherit}
+.win.wh{background:#fff;color:#33566e;border:1px solid #b9d6e8}.win.ok{background:#2ea15a;color:#fff}.win.warn{background:#f5c518;color:#3d2e00}.win.bad{background:#d93a30;color:#fff}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin:6px 0 10px}.leg i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:4px;border:1px solid #8fb8d2}
 .ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
 .meter{display:flex;gap:3px;height:12px;border-radius:99px;overflow:hidden;margin:12px 0 10px;background:var(--soft)}.meter i{display:block;height:100%}.meter i.ok{background:var(--ok)}.meter i.warn{background:var(--warn)}.meter i.bad{background:var(--bad)}
 .sum{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.sum b{font:600 15px var(--d);margin-right:4px}
@@ -115,10 +117,11 @@ function ledger(f){
   const due=sum(lines.map(l=>({amt:l.left})));
   const open=lines.filter(l=>l.left>0);
   const overdue=open.filter(l=>l.id==='open'||l.due<today());
-  return{lines,pays,due,advance:pool,bal:due-pool,overdue:sum(overdue.map(l=>({amt:l.left}))),months:new Set(overdue.map(l=>l.date.slice(0,7))).size,oldest:open[0]};
+  return{lines,open,pays,due,advance:pool,bal:due-pool,overdue:sum(overdue.map(l=>({amt:l.left}))),months:new Set(overdue.map(l=>l.date.slice(0,7))).size,oldest:open[0]};
 }
 const liab=l=>{const K=[['M_','Monthly maintenance'],['E_','Shared expenses'],['S_','Special charges'],['L_','Late fees'],['open','Old arrears']],o=K.map(([k,t])=>[t,r2(l.lines.filter(x=>x.left>0&&String(x.id).startsWith(k)).reduce((a,x)=>a+x.left,0))]),known=r2(o.reduce((a,x)=>a+x[1],0)),rest=r2(l.due-known);if(rest>0)o.push(['Other charges',rest]);return o.filter(x=>x[1]>0)};
 const liabG=l=>{const K=[['M_','Monthly maintenance'],['E_','Shared expenses'],['S_','Special charges'],['L_','Late fees'],['open','Old arrears']],o=K.map(([k,t])=>[t,r2(l.lines.filter(x=>String(x.id).startsWith(k)).reduce((a,x)=>a+x.amt,0))]),tot=r2(l.lines.reduce((a,x)=>a+x.amt,0)),rest=r2(tot-o.reduce((a,x)=>a+x[1],0));if(rest>0)o.push(['Other charges',rest]);return{rows:o.filter(x=>x[1]>0),tot,paid:r2(l.lines.reduce((a,x)=>a+x.paid,0)),rem:l.due}};
+const winc=(f,l)=>!(f.name||'').trim()?'wh':l.due<=0?'ok':l.open.some(x=>x.id==='open'||x.date.slice(0,7)<today().slice(0,7))?'bad':'warn';
 const status=l=>l.due<=0?['ok',l.advance>0?'Advance':'Clear']:l.overdue<=0?['warn','Due']:l.months>1?['bad',l.months+' months late']:['bad','Overdue'];
 const acct=m=>m==='Cash'?'cash':'bank';
 function cashbook(){
@@ -186,13 +189,14 @@ const monthPick=()=>`<label>Month<input type="month" id="month" value="${ui.m}">
 const voidBtn=r=>r.void?'<span class="mut">Cancelled</span>':`<button class="sm" data-a="void" data-d="${r.doc}" data-id="${r.id}">Cancel</button>`;
 
 function building(){
-  const all=flats().map(f=>{const l=ledger(f);return{f,l,c:status(l)[0]}});
+  const all=flats().map(f=>{const l=ledger(f);return{f,l,c:status(l)[0],w:winc(f,l)}});
   if(!all.length)return'<p class="mut">No flats yet. Open Setup to add your plaza.</p>';
   const n=c=>all.filter(x=>x.c===c).length,by={};
   all.forEach(x=>(by[x.f.floor]??=[]).push(x));
   return`<div class="meter" aria-hidden="true"><i class="ok" style="flex:${n('ok')}"></i><i class="warn" style="flex:${n('warn')}"></i><i class="bad" style="flex:${n('bad')}"></i></div>
+  <div class="leg"><span><i style="background:#fff"></i>Empty</span><span><i style="background:#2ea15a"></i>Clear</span><span><i style="background:#f5c518"></i>This month due</span><span><i style="background:#d93a30"></i>Late</span></div>
   <div class="sum"><b>${n('ok')} of ${all.length} flats clear</b>${n('warn')?`<span class="pill warn">${n('warn')} due</span>`:''}${n('bad')?`<span class="pill bad">${n('bad')} overdue</span>`:''}</div>
-  <div class="fl">${Object.keys(by).sort((a,b)=>b-a).map(k=>{const r=by[k],d=r.reduce((t,x)=>t+x.l.due,0);return`<div class="fr"><div class="fh"><span>${floorName(k)}</span><button class="sm fdue ${d>0?'bad':'ok'}" data-a="floor" data-id="${k}" aria-label="${floorName(k)} breakup">${d>0?money(d)+' due':'Clear'} ›</button></div><div class="chips">${r.map(x=>`<button class="win ${x.c}" data-a="open" data-id="${x.f.id}" aria-label="Flat ${esc(x.f.no)}, ${x.l.due>0?money(x.l.due)+' due':'clear'}" title="${esc(x.f.name)}">${esc(x.f.no)}</button>`).join('')}</div></div>`}).join('')}</div>`;
+  <div class="fl">${Object.keys(by).sort((a,b)=>b-a).map(k=>{const r=by[k],d=r.reduce((t,x)=>t+x.l.due,0);return`<div class="fr"><div class="fh"><span>${floorName(k)}</span><button class="sm fdue ${d>0?'bad':'ok'}" data-a="floor" data-id="${k}" aria-label="${floorName(k)} breakup">${d>0?money(d)+' due':'Clear'} ›</button></div><div class="chips">${r.map(x=>`<button class="win ${x.w}" data-a="open" data-id="${x.f.id}" aria-label="Flat ${esc(x.f.no)}, ${x.l.due>0?money(x.l.due)+' due':'clear'}" title="${esc(x.f.name)}">${esc(x.f.no)}</button>`).join('')}</div></div>`}).join('')}</div>`;
 }
 function home(){
   const cb=cashbook(),m=nowM(),L=flats().map(ledger);
@@ -206,7 +210,7 @@ function home(){
 }
 function flatRows(){
   const q=ui.q.toLowerCase();
-  return table(['Flat','Resident','>Monthly','>Remaining','Status',''],flats().filter(f=>(f.no+' '+f.name).toLowerCase().includes(q)).map(f=>{const l=ledger(f);return`<tr><td><button class="win ${status(l)[0]}" data-a="open" data-id="${f.id}" aria-label="Flat ${esc(f.no)}">${esc(f.no)}</button></td><td>${esc(f.name)||'<span class="mut">No name yet</span>'}</td><td class="n">${moneyN(f.charge)}</td><td class="n">${moneyN(l.due)}</td><td>${pill(l)}</td><td><button class="sm" data-a="remind" data-id="${f.id}">Image on WhatsApp</button></td></tr>`}),'No flat matches.');
+  return table(['Flat','Resident','>Monthly','>Remaining','Status',''],flats().filter(f=>(f.no+' '+f.name).toLowerCase().includes(q)).map(f=>{const l=ledger(f);return`<tr><td><button class="win ${winc(f,l)}" data-a="open" data-id="${f.id}" aria-label="Flat ${esc(f.no)}">${esc(f.no)}</button></td><td>${esc(f.name)||'<span class="mut">No name yet</span>'}</td><td class="n">${moneyN(f.charge)}</td><td class="n">${moneyN(l.due)}</td><td>${pill(l)}</td><td><button class="sm" data-a="remind" data-id="${f.id}">Image on WhatsApp</button></td></tr>`}),'No flat matches.');
 }
 const flatsPage=()=>`<section class="card"><div class="row between"><h2>Flats</h2><button data-a="editFlat">+ Add flat</button></div><p><input id="q" placeholder="Search flat number or name" value="${esc(ui.q)}" aria-label="Search flats"></p><div id="rows">${flatRows()}</div></section>`;
 function flatPage(f){
@@ -264,7 +268,8 @@ function reportsPage(){
 function setupPage(){
   const demoNow=mode==='demo';
   return`<section class="card"><h2>${demoNow?'Set up your plaza':'Start a new plaza'}</h2><p class="mut">${demoNow?'Enter your floors, flats and opening balances. This replaces the example.':'Creates a fresh set of flats. It replaces the current records.'}</p><p class="row"><button class="${demoNow?'pri':''}" data-a="wipe">${demoNow?'Set up my plaza':'Start a new plaza'}</button>${demoNow?'':'<button data-a="config">Edit plaza</button>'}</p></section>
-  <section class="card"><h2>Backup</h2><p class="mut">Auto-save is on: every change is saved at once.${mode==='local'?' Records are kept on this device only.':''}</p><p class="${changes||!lastBk()?"warn":"ok"} bk">${lastBk()?'Last backup: '+new Date(lastBk()).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'No backup saved yet'}${changes?' · '+changes+' change'+(changes>1?'s':'')+' since then':''}</p><p class="mut">Press Download backup and choose the folder on your phone or computer where the file is kept.</p><p class="row"><button data-a="backup">Download backup</button><label class="btn">Restore backup<input type="file" id="restore" accept=".json,application/json,text/plain,.txt" hidden></label></p></section>
+  ${(()=>{const s=cfg(),m=flats().find(f=>f.id===s.mgrFlat);return demoNow?'':`<section class="card"><h2>Plaza ${esc((s.mgrRole||'Manager').toLowerCase())}</h2><p>${m?`<b>${esc(m.name)}</b> · Flat ${esc(m.no)}${m.phone?' · '+esc(m.phone):''}`:'<span class="mut">Not nominated yet. Press Edit plaza and choose a flat owner.</span>'}</p></section>`})()}
+  <section class="card"><h2>Backup</h2><p class="mut">Auto-save is on: every change is saved at once, and a temporary copy is kept when you close the app.${mode==='local'?' Records are kept on this device only.':''}</p><p class="${changes||!lastBk()?"warn":"ok"} bk">${lastBk()?'Last backup: '+new Date(lastBk()).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'No backup saved yet'}${changes?' · '+changes+' change'+(changes>1?'s':'')+' since then':''}</p><p class="mut">Press Download backup and choose the folder on your phone or computer where the file is kept.</p><p class="row"><button data-a="backup">Download backup</button><label class="btn">Restore backup<input type="file" id="restore" accept=".json,application/json,text/plain,.txt" hidden></label></p></section>
   ${`<section class="card"><h2 style="color:var(--bad)">${demoNow?'Erase demo data':'Erase all data'}</h2><p class="mut">${demoNow?'Removes the example plaza so you can start clean. You will be asked twice.':'Deletes every record. You will be asked twice.'}</p><p><button class="danger" data-a="erase">${demoNow?'Erase demo data':'Erase all data'}</button></p></section>`}
   <section class="card"><h2>Monthly routine</h2><p>1. Create the month's bills on Bills.<br>2. Receive payments and add expenses on the day they happen.<br>3. After the due day, add late fees and send reminders from the flat's page.<br>4. At month end, download the reports.</p><p class="mut">Entered something wrong? Press Cancel on it. It stays on the list, crossed out.</p></section>
   <p class="mut" style="text-align:center;margin:0">JUGNU Plaza Account · Version 1.0 · Build 14-12-2026</p>`;
@@ -500,12 +505,12 @@ const A={
     form(id?'Edit flat':'Add flat',[...(id?[['no','Flat number',f.no],['floor','Floor number (0 = ground, 1 = A, 2 = B ...)',f.floor,'number']]:[['floor','Floor',String(f.floor),floorOpts,1]]),['name','Resident name',f.name],['phone','Mobile number +92 3## #######',fmtPhone(f.phone),'tel'],['charge','Monthly charge',f.charge,'number'],['opening','Old arrears (minus = advance)',f.opening,'number']],'Save flat',async v=>{
       const fnum=num(v.floor)||0;let no=id?v.no.trim():autoNo(fnum);if(!no)return'Enter a flat number.';if(flats().some(x=>x.no===no&&x.id!==id))return'That flat number already exists.';if(num(v.charge)<0)return'Monthly charge cannot be negative.';const ph=fmtPhone(v.phone);if(ph&&!/^\+92 3\d\d \d{7}$/.test(ph))return'Enter the mobile number as +92 3## #######, for example +92 300 1234567.';
       await save('flats',{items:{[id||'f'+uid()]:{no,floor:fnum,name:v.name.trim(),phone:ph,charge:num(v.charge)||0,opening:num(v.opening)||0}}});dlg.close();toast('Flat saved')},id?'':'The flat number is created automatically.')},
-  config:()=>{const s=cfg(),fs=flats(),mf=Math.max(0,...fs.map(f=>+f.floor||0)),cnt={};fs.forEach(f=>{cnt[f.floor]=(cnt[f.floor]||0)+1});const mp=Math.max(0,...Object.entries(cnt).filter(([k])=>+k>0).map(([,c])=>c)),mg=cnt[0]||0;form('Plaza settings',[['name','Plaza name',s.name,'text',1],['address','Address',s.address,'text',1],['cur','Currency',s.cur],['dueDay','Due day of month (1-28)',s.dueDay,'number'],['lateFee','Late fee',s.lateFee,'number'],['openCash','Opening cash',s.openCash,'number'],['openBank','Opening bank balance',s.openBank,'number'],['floors','Floors above ground (A, B, C ...)',mf,'number'],['per','Flats per floor',mp||4,'number'],['ground','Flats on ground floor',mg,'number']],'Save settings',async v=>{
+  config:()=>{const s=cfg(),fs=flats(),mf=Math.max(0,...fs.map(f=>+f.floor||0)),cnt={};fs.forEach(f=>{cnt[f.floor]=(cnt[f.floor]||0)+1});const mp=Math.max(0,...Object.entries(cnt).filter(([k])=>+k>0).map(([,c])=>c)),mg=cnt[0]||0;form('Plaza settings',[['name','Plaza name',s.name,'text',1],['address','Address',s.address,'text',1],['mgrFlat','Manager / Secretary (flat owner)',s.mgrFlat||'',[['','— none —'],...fs.filter(f=>(f.name||'').trim()).map(f=>[f.id,f.no+' · '+f.name])]],['mgrRole','Role',s.mgrRole||'Manager',['Manager','Secretary']],['cur','Currency',s.cur],['dueDay','Due day of month (1-28)',s.dueDay,'number'],['lateFee','Late fee',s.lateFee,'number'],['openCash','Opening cash',s.openCash,'number'],['openBank','Opening bank balance',s.openBank,'number'],['floors','Floors above ground (A, B, C ...)',mf,'number'],['per','Flats per floor',mp||4,'number'],['ground','Flats on ground floor',mg,'number']],'Save settings',async v=>{
     const fl=num(v.floors)||0,per=num(v.per)||0,g=num(v.ground)||0;if(!(fl>=0&&fl<=60&&per>=0&&per<=30&&g>=0&&g<=30))return'Use 0-60 floors and 0-30 flats per floor.';
     const have=new Set(flats().map(f=>f.no)),ch=flats()[0]?.charge||0,add={},put=(no,floor)=>{if(!have.has(no)){add['f'+uid()+floor+no]={no,floor,name:'',phone:'',charge:ch,opening:0}}};
     for(let i=1;i<=g;i++)put('G-'+pad(i),0);for(let a=1;a<=fl;a++)for(let i=1;i<=per;i++)put(fLetter(a)+'-'+pad(i),a);
     const na=Object.keys(add).length;if(na)await save('flats',{items:add});
-    await save('settings',{name:v.name.trim()||'My plaza',address:v.address.trim(),cur:v.cur.trim()||'Rs',dueDay:Math.min(28,Math.max(1,num(v.dueDay)||10)),lateFee:num(v.lateFee)||0,openCash:num(v.openCash)||0,openBank:num(v.openBank)||0});dlg.close();toast(na?'Settings saved. '+na+' new flat'+(na>1?'s':'')+' added.':'Settings saved')})},
+    await save('settings',{name:v.name.trim()||'My plaza',address:v.address.trim(),cur:v.cur.trim()||'Rs',dueDay:Math.min(28,Math.max(1,num(v.dueDay)||10)),lateFee:num(v.lateFee)||0,openCash:num(v.openCash)||0,openBank:num(v.openBank)||0,mgrFlat:v.mgrFlat||'',mgrRole:v.mgrRole||'Manager'});dlg.close();toast(na?'Settings saved. '+na+' new flat'+(na>1?'s':'')+' added.':'Settings saved')})},
   wipe:()=>{if(mode!=='demo'&&flats().length){dlg.innerHTML=`<h2 style="color:var(--bad)">A plaza already exists</h2><p>A new plaza cannot be created while <b>${esc(cfg().name)}</b> has records.</p><p class="mut">To start again, first save a backup, then use Erase all data in Setup.</p><p class="row between"><button data-a="close">Close</button><button data-a="backup">Save backup</button></p>`;dlg.showModal();return}
     A.wipe0()},
   wipe0:()=>form('Set up your plaza',[['name','Plaza name','','text',1],['address','Address','','text',1],['floors','Floors above ground (named A, B, C ...)',5,'number'],['per','Flats per floor',4,'number'],['ground','Flats on ground floor',0,'number'],['openCash','Cash in hand now',0,'number'],['openBank','Bank balance now',0,'number']],'Create plaza',async v=>{
@@ -517,7 +522,7 @@ const A={
     confirmed=false;dlg.close();location.hash='flats';toast('Plaza created. Add resident names, then create bills.')},'You can change every flat afterwards.'),
   csv:()=>{const R=report(),cell=v=>{let s=String(v??'');if(typeof v!=='number'&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
     download(ui.rep+'-'+ui.m+'.csv','﻿'+[R.h.map(h=>h.replace(/^>/,'')),...R.r].map(r=>r.map(cell).join(',')).join('\r\n'))},
-  backup:async()=>{if(mode==='demo')toast('This is the example plaza. Set up your plaza first to back up your own records.');if(await download('backup-'+today()+'.json',JSON.stringify(docs))){LS.set('rma_bk',new Date().toISOString());changes=0;LS.set('rma_chg',0);toast('Backup saved');if(location.hash==='#setup')render()}},
+  backup:async()=>{if(mode==='demo')toast('This is the example plaza. Set up your plaza first to back up your own records.');if(await download('backup-'+today()+'.json',JSON.stringify(docs))){LS.set('rma_bk',new Date().toISOString());changes=0;LS.set('rma_chg',0);if(dlg.open)dlg.close();toast('Backup saved');if(location.hash==='#setup')render()}},
   erase:()=>{dlg.innerHTML=`<h2 style="color:var(--bad)">Erase all data?</h2><p><b>Warning:</b> every flat, bill, payment and expense will be deleted. This cannot be undone.</p><p class="mut">Save a backup first so you can restore it later.</p><p class="row"><button data-a="backup">Save backup first</button></p><p class="row between"><button data-a="close">Cancel</button><button class="pri danger" data-a="erase2">Continue</button></p>`;dlg.showModal()},
   erase2:()=>{dlg.innerHTML=`<h2 style="color:var(--bad)">Final check</h2><p>Type <b>ERASE</b> below to delete everything.</p><p><input id="ec" autocomplete="off" placeholder="ERASE"></p><p id="em" class="mut"></p><p class="row between"><button data-a="close">Cancel</button><button class="pri danger" id="eg">Erase everything</button></p>`;dlg.showModal();
     $('#eg').onclick=async()=>{if($('#ec').value.trim()!=='ERASE'){$('#em').textContent='Type ERASE exactly to continue.';return}
@@ -577,7 +582,13 @@ function local(){let d=null;try{d=JSON.parse(localStorage.getItem('rma'))}catch(
   },()=>{clearTimeout(slow);$('#main').innerHTML='<div class="card">Your saved data could not be loaded. Reload the page to try again.</div>'});
 })();
 
-addEventListener('beforeunload',e=>{if(changes>0&&mode!=='demo'){e.preventDefault();e.returnValue='You have changes not yet in a backup.'}});
+/* Temporary copy: kept on this device whenever the app is closed or hidden. */
+const tempSave=()=>{if(mode==='demo'||!Object.keys(docs).length)return;LS.set('rma_tmp',JSON.stringify({t:new Date().toISOString(),docs}))};
+addEventListener('pagehide',tempSave);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')tempSave()});
+addEventListener('beforeunload',e=>{tempSave();if(changes>0&&mode!=='demo'){e.preventDefault();e.returnValue='You have changes not yet saved as a backup file. Save a backup before closing.'}});
+/* Next start: ask to save the backup file if changes are still not in one. */
+setTimeout(()=>{if(changes>0&&mode!=='demo'&&!dlg.open){dlg.innerHTML=`<h2>Save your backup</h2><p>${changes} change${changes>1?'s':''} since the last backup. A temporary copy was kept automatically on this device when you closed the app.</p><p class="mut">Press Save backup and choose a folder to keep the file safe.</p><p class="row between"><button data-a="close">Later</button><button class="pri" data-a="backup">Save backup</button></p>`;dlg.showModal()}},4000);
 </script>
 
 <script>if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script></body></html>
