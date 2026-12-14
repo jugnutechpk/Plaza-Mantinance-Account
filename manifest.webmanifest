@@ -1,0 +1,22 @@
+{
+  "name": "JUGNU Plaza Account Application",
+  "short_name": "JUGNU Plaza",
+  "description": "Plaza and residential maintenance accounting application.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#8ecff3",
+  "theme_color": "#0369a1",
+  "icons": [
+    {
+      "src": "icons/jugnu-plaza-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/jugnu-plaza-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
