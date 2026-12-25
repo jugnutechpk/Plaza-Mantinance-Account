@@ -1,4 +1,4 @@
-JUGNU Plaza Account - Version 2.3 (Build 22-12-2026)
+JUGNU Plaza Account - Version 2.8 (Build 25-12-2026)
 
 Put it online (GitHub Pages, free):
 1. On GitHub create a new repository, for example "plaza-account".
